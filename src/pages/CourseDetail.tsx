@@ -22,7 +22,7 @@ import Layout from '@/components/Layout/Layout';
 import StarRating from '@/components/StarRating/StarRating';
 import ProgressBar from '@/components/ProgressBar/ProgressBar';
 import { getCourseById, getChaptersByCourseId, getFirstLessonByCourseId } from '@/data/courses';
-import { getRatingsByCourseId, getRatingDistribution } from '@/data/ratings';
+import { calculateAverageRating, calculateRatingDistribution } from '@/data/ratings';
 import { formatNumber, formatDuration, getLevelText, formatDate } from '@/utils/format';
 import { useAuthStore } from '@/store/authStore';
 import { useProgressStore } from '@/store/progressStore';
@@ -32,7 +32,7 @@ const CourseDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { isEnrolled, enrollCourse, calculateProgress, hasRated, addRating } = useProgressStore();
+  const { isEnrolled, enrollCourse, calculateProgress, hasRated, addRating, getRatings } = useProgressStore();
   
   const [activeTab, setActiveTab] = useState<'outline' | 'reviews'>('outline');
   const [expandedChapters, setExpandedChapters] = useState<string[]>([]);
@@ -42,8 +42,10 @@ const CourseDetailPage = () => {
   
   const course = id ? getCourseById(id) : undefined;
   const chapters = id ? getChaptersByCourseId(id) : [];
-  const ratings = id ? getRatingsByCourseId(id) : [];
-  const ratingDistribution = id ? getRatingDistribution(id) : [];
+  const ratings = id ? getRatings(id) : [];
+  const averageRating = calculateAverageRating(ratings);
+  const ratingDistribution = calculateRatingDistribution(ratings);
+  const ratingCount = ratings.length;
   
   const enrolled = user && course ? isEnrolled(user.id, course.id) : false;
   const progress = user && course ? calculateProgress(user.id, course.id, chapters) : 0;
@@ -175,8 +177,8 @@ const CourseDetailPage = () => {
                 
                 <div className="flex items-center gap-2">
                   <Star className="w-5 h-5 text-accent-400 fill-accent-400" />
-                  <span className="font-semibold">{course.rating}</span>
-                  <span className="text-white/60">({formatNumber(course.ratingCount)}条评价)</span>
+                  <span className="font-semibold">{averageRating}</span>
+                  <span className="text-white/60">({formatNumber(ratingCount)}条评价)</span>
                 </div>
                 
                 <div className="flex items-center gap-2">
@@ -402,18 +404,18 @@ const CourseDetailPage = () => {
                   <div className="flex flex-col md:flex-row gap-8">
                     <div className="text-center md:text-left">
                       <div className="text-5xl font-bold text-primary-600 mb-1">
-                        {course.rating}
+                        {averageRating}
                       </div>
-                      <StarRating score={course.rating} size={20} />
+                      <StarRating score={averageRating} size={20} />
                       <p className="text-sm text-gray-500 mt-2">
-                        {formatNumber(course.ratingCount)} 条评价
+                        {formatNumber(ratingCount)} 条评价
                       </p>
                     </div>
 
                     <div className="flex-1 space-y-2">
                       {[5, 4, 3, 2, 1].map((score) => {
                         const count = ratingDistribution[score - 1] || 0;
-                        const percent = course.ratingCount > 0 ? (count / course.ratingCount) * 100 : 0;
+                        const percent = ratingCount > 0 ? (count / ratingCount) * 100 : 0;
                         return (
                           <div key={score} className="flex items-center gap-3">
                             <span className="w-8 text-sm text-gray-600">{score}星</span>
@@ -432,7 +434,7 @@ const CourseDetailPage = () => {
                     </div>
                   </div>
 
-                  {enrolled && !alreadyRated && (
+                  {enrolled && !alreadyRated && progress === 100 && (
                     <div className="mt-6 pt-6 border-t border-gray-100">
                       <button
                         onClick={() => setShowRatingModal(true)}

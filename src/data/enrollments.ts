@@ -149,6 +149,31 @@ export const updateLessonProgress = (
   }
 };
 
+export const updateEnrollmentProgress = (
+  userId: string,
+  courseId: string,
+  progress: number
+): CourseEnrollment | undefined => {
+  const enrollment = enrollments.find(e => e.userId === userId && e.courseId === courseId);
+  if (enrollment) {
+    enrollment.progress = progress;
+  }
+  return enrollment;
+};
+
+export const completeCourse = (
+  userId: string,
+  courseId: string
+): CourseEnrollment | undefined => {
+  const enrollment = enrollments.find(e => e.userId === userId && e.courseId === courseId);
+  if (enrollment && enrollment.status !== 'completed') {
+    enrollment.status = 'completed';
+    enrollment.progress = 100;
+    enrollment.completedAt = new Date().toISOString().split('T')[0];
+  }
+  return enrollment;
+};
+
 export const enrollCourse = (
   userId: string,
   courseId: string,

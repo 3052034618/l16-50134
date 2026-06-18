@@ -34,6 +34,9 @@ export const CommentList = ({ comments, onSubmit, onReply, onLike }: CommentList
     onSubmit?.(replyContent, parentId);
     setReplyContent('');
     setReplyingTo(null);
+    setExpandedReplies(prev => 
+      prev.includes(parentId) ? prev : [...prev, parentId]
+    );
   };
 
   const CommentItem = ({ comment, isReply = false }: { comment: Comment; isReply?: boolean }) => {

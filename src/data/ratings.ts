@@ -57,20 +57,28 @@ export const getRatingsByCourseId = (courseId: string): Rating[] => {
   return ratings.filter(r => r.courseId === courseId);
 };
 
-export const getAverageRating = (courseId: string): number => {
-  const courseRatings = getRatingsByCourseId(courseId);
-  if (courseRatings.length === 0) return 0;
-  const sum = courseRatings.reduce((acc, r) => acc + r.score, 0);
-  return Math.round((sum / courseRatings.length) * 10) / 10;
+export const calculateAverageRating = (ratingList: Rating[]): number => {
+  if (ratingList.length === 0) return 0;
+  const sum = ratingList.reduce((acc, r) => acc + r.score, 0);
+  return Math.round((sum / ratingList.length) * 10) / 10;
 };
 
-export const getRatingDistribution = (courseId: string): number[] => {
+export const getAverageRating = (courseId: string): number => {
   const courseRatings = getRatingsByCourseId(courseId);
+  return calculateAverageRating(courseRatings);
+};
+
+export const calculateRatingDistribution = (ratingList: Rating[]): number[] => {
   const distribution = [0, 0, 0, 0, 0];
-  courseRatings.forEach(r => {
+  ratingList.forEach(r => {
     if (r.score >= 1 && r.score <= 5) {
       distribution[r.score - 1]++;
     }
   });
   return distribution;
+};
+
+export const getRatingDistribution = (courseId: string): number[] => {
+  const courseRatings = getRatingsByCourseId(courseId);
+  return calculateRatingDistribution(courseRatings);
 };

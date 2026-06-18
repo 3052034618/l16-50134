@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -34,12 +34,15 @@ const CourseLearnPage = () => {
     getLessonProgress,
     calculateProgress,
     enrollCourse,
+    getComments,
+    addComment,
   } = useProgressStore();
 
   const [activeTab, setActiveTab] = useState<'content' | 'discussion'>('content');
   const [showSidebar, setShowSidebar] = useState(true);
   const [commentText, setCommentText] = useState('');
   const [showLockedModal, setShowLockedModal] = useState(false);
+  const [commentRefreshKey, setCommentRefreshKey] = useState(0);
   
   const course = id ? getCourseById(id) : undefined;
   const chapters = id ? getChaptersByCourseId(id) : [];
@@ -50,6 +53,10 @@ const CourseLearnPage = () => {
   const progress = user && course ? calculateProgress(user.id, course.id, chapters) : 0;
   const lessonProgress = user && lesson ? getLessonProgress(user.id, lesson.id) : null;
   const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  
+  const comments = useMemo(() => {
+    return lessonId ? getComments(lessonId) : [];
+  }, [lessonId, commentRefreshKey, getComments]);
 
   useEffect(() => {
     if (!lessonId && id) {
@@ -113,6 +120,11 @@ const CourseLearnPage = () => {
     updateLessonProgress(user.id, lesson.id, 100, lesson.duration);
   };
 
+  const handleArticleComplete = () => {
+    if (!user || isLocked) return;
+    updateLessonProgress(user.id, lesson.id, 100, lesson.duration);
+  };
+
   const handleEnroll = () => {
     if (!user) {
       navigate('/login');
@@ -123,9 +135,17 @@ const CourseLearnPage = () => {
   };
 
   const handleSubmitComment = (content: string, parentId?: string) => {
-    if (!user || !content.trim()) return;
-    // Comment adding would go here
+    if (!user || !lesson || !content.trim()) return;
+    addComment(
+      lesson.id,
+      user.id,
+      user.name,
+      user.avatar,
+      content.trim(),
+      parentId
+    );
     setCommentText('');
+    setCommentRefreshKey(prev => prev + 1);
   };
 
   const allLessons = chapters.flatMap(c => c.lessons);
@@ -226,6 +246,27 @@ const CourseLearnPage = () => {
                         .replace(/`([^`]+)`/g, '<code>$1</code>')
                     }}
                   />
+                  {!isLocked && user && (
+                    <div className="mt-8 pt-6 border-t border-gray-100 flex justify-center">
+                      {lessonProgress?.completed ? (
+                        <button
+                          disabled
+                          className="flex items-center gap-2 px-8 py-3 bg-secondary-50 text-secondary-600 rounded-xl font-medium cursor-not-allowed"
+                        >
+                          <CheckCircle className="w-5 h-5" />
+                          <span>已完成</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={handleArticleComplete}
+                          className="flex items-center gap-2 px-8 py-3 bg-gradient-to-r from-primary-500 to-primary-600 text-white rounded-xl font-medium hover:from-primary-600 hover:to-primary-700 transition-all shadow-lg hover:shadow-xl"
+                        >
+                          <CheckCircle className="w-5 h-5" />
+                          <span>标记完成</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -366,7 +407,7 @@ const CourseLearnPage = () => {
 
                     {/* Comment List */}
                     <CommentList
-                      comments={[]}
+                      comments={comments}
                       onSubmit={handleSubmitComment}
                     />
                   </>

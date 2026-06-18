@@ -193,3 +193,27 @@ export const getSubmissionsByHomeworkId = (homeworkId: string, userId?: string):
 export const getSubmissionById = (id: string): HomeworkSubmission | undefined => {
   return homeworkSubmissions.find(s => s.id === id);
 };
+
+export const gradeSubmission = (
+  submissionId: string,
+  score: number,
+  comment: string,
+  teacherId: string
+): HomeworkSubmission => {
+  const index = homeworkSubmissions.findIndex(s => s.id === submissionId);
+  if (index === -1) {
+    throw new Error(`Submission with id ${submissionId} not found`);
+  }
+
+  const updated: HomeworkSubmission = {
+    ...homeworkSubmissions[index],
+    status: 'graded',
+    score,
+    comment,
+    gradedAt: new Date().toISOString(),
+    gradedBy: teacherId,
+  };
+
+  homeworkSubmissions[index] = updated;
+  return updated;
+};
