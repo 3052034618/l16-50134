@@ -5,9 +5,11 @@ import CourseLearnPage from "@/pages/CourseLearn";
 import HomeworkListPage from "@/pages/HomeworkList";
 import HomeworkDetailPage from "@/pages/HomeworkDetail";
 import CertificatePage from "@/pages/Certificate";
+import PublicCertificatePage from "@/pages/PublicCertificate";
 import ProfilePage from "@/pages/Profile";
 import LoginPage from "@/pages/Login";
 import RegisterPage from "@/pages/Register";
+import TeacherDashboardPage from "@/pages/TeacherDashboard";
 
 export default function App() {
   return (
@@ -19,9 +21,11 @@ export default function App() {
         <Route path="/course/:id/homework" element={<HomeworkListPage />} />
         <Route path="/course/:id/homework/:homeworkId" element={<HomeworkDetailPage />} />
         <Route path="/certificate/:id" element={<CertificatePage />} />
+        <Route path="/certificate/public/:certificateNo" element={<PublicCertificatePage />} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/teacher/dashboard" element={<TeacherDashboardPage />} />
         <Route path="*" element={
           <div className="min-h-screen flex items-center justify-center bg-slate-50">
             <div className="text-center">

@@ -19,6 +19,10 @@ export const getCertificateById = (id: string): Certificate | undefined => {
   return certificates.find(c => c.id === id);
 };
 
+export const getCertificateByNo = (certificateNo: string): Certificate | undefined => {
+  return certificates.find(c => c.certificateNo === certificateNo);
+};
+
 export const getCertificatesByUserId = (userId: string): Certificate[] => {
   return certificates.filter(c => c.userId === userId);
 };

@@ -136,6 +136,29 @@ export interface Certificate {
   teacherName: string;
 }
 
+export interface Note {
+  id: string;
+  userId: string;
+  courseId: string;
+  lessonId: string;
+  lessonTitle: string;
+  content: string;
+  timestamp?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Bookmark {
+  id: string;
+  userId: string;
+  courseId: string;
+  lessonId: string;
+  lessonTitle: string;
+  timestamp?: number;
+  note?: string;
+  createdAt: string;
+}
+
 export interface Category {
   id: string;
   name: string;

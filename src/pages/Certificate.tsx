@@ -8,6 +8,9 @@ import {
   CheckCircle,
   GraduationCap,
   FileText,
+  X,
+  Copy,
+  Check,
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -19,6 +22,8 @@ const CertificatePage = () => {
   const { id } = useParams<{ id: string }>();
   const certificateRef = useRef<HTMLDivElement>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [isCopied, setIsCopied] = useState(false);
 
   const certificate = id ? getCertificateById(id) : undefined;
 
@@ -52,6 +57,21 @@ const CertificatePage = () => {
       alert('证书生成失败，请重试');
     } finally {
       setIsDownloading(false);
+    }
+  };
+
+  const getShareUrl = () => {
+    return `${window.location.origin}/certificate/public/${certificate?.certificateNo}`;
+  };
+
+  const handleCopyLink = async () => {
+    if (!certificate) return;
+    try {
+      await navigator.clipboard.writeText(getShareUrl());
+      setIsCopied(true);
+      setTimeout(() => setIsCopied(false), 2000);
+    } catch (error) {
+      console.error('Copy failed:', error);
     }
   };
 
@@ -184,7 +204,10 @@ const CertificatePage = () => {
               <Download className="w-5 h-5" />
               {isDownloading ? '生成中...' : '下载PDF证书'}
             </button>
-            <button className="flex items-center justify-center gap-2 px-8 py-3 text-primary-600 font-medium border-2 border-primary-200 rounded-xl hover:bg-primary-50 transition-colors">
+            <button
+              onClick={() => setShowShareModal(true)}
+              className="flex items-center justify-center gap-2 px-8 py-3 text-primary-600 font-medium border-2 border-primary-200 rounded-xl hover:bg-primary-50 transition-colors"
+            >
               <Share2 className="w-5 h-5" />
               分享证书
             </button>
@@ -216,6 +239,61 @@ const CertificatePage = () => {
           </div>
         </div>
       </div>
+
+      {/* Share Modal */}
+      {showShareModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 relative">
+            <button
+              onClick={() => setShowShareModal(false)}
+              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+            <div className="text-center mb-6">
+              <div className="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Share2 className="w-7 h-7 text-primary-600" />
+              </div>
+              <h3 className="text-xl font-bold text-gray-900 mb-2">分享证书</h3>
+              <p className="text-gray-500 text-sm">复制链接分享给他人查看证书</p>
+            </div>
+            <div className="bg-gray-50 rounded-xl p-4 mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-2">分享链接</label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={getShareUrl()}
+                  className="flex-1 px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none"
+                />
+                <button
+                  onClick={handleCopyLink}
+                  className={`px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-2 transition-colors ${
+                    isCopied
+                      ? 'bg-green-500 text-white'
+                      : 'bg-primary-600 text-white hover:bg-primary-700'
+                  }`}
+                >
+                  {isCopied ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      已复制
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      复制链接
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+            <p className="text-center text-xs text-gray-400">
+              任何人通过此链接都可以查看该证书的公开信息
+            </p>
+          </div>
+        </div>
+      )}
     </Layout>
   );
 };

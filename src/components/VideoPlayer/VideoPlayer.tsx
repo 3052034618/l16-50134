@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, forwardRef, useImperativeHandle } from 'react';
 import {
   Play,
   Pause,
@@ -21,7 +21,12 @@ interface VideoPlayerProps {
   autoPlay?: boolean;
 }
 
-export const VideoPlayer = ({
+export interface VideoPlayerRef {
+  seekTo: (time: number) => void;
+  getCurrentTime: () => number;
+}
+
+export const VideoPlayer = forwardRef<VideoPlayerRef, VideoPlayerProps>(({
   src,
   poster,
   currentTime = 0,
@@ -29,9 +34,10 @@ export const VideoPlayer = ({
   onEnded,
   onLoadedMetadata,
   autoPlay = false,
-}: VideoPlayerProps) => {
+}: VideoPlayerProps, ref) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const timeRef = useRef(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [time, setTime] = useState(0);
@@ -72,6 +78,7 @@ export const VideoPlayer = ({
       const progressPercent = duration > 0 ? (current / duration) * 100 : 0;
       setTime(current);
       setProgress(progressPercent);
+      timeRef.current = current;
       onTimeUpdate?.(current, progressPercent);
     };
 
@@ -175,6 +182,18 @@ export const VideoPlayer = ({
       }
     }, 3000);
   };
+
+  useImperativeHandle(ref, () => ({
+    seekTo: (time: number) => {
+      const video = videoRef.current;
+      if (video) {
+        video.currentTime = time;
+        setTime(time);
+        setProgress((time / (video.duration || 1)) * 100);
+      }
+    },
+    getCurrentTime: () => timeRef.current,
+  }));
 
   return (
     <div
@@ -293,6 +312,8 @@ export const VideoPlayer = ({
       </div>
     </div>
   );
-};
+});
+
+VideoPlayer.displayName = 'VideoPlayer';
 
 export default VideoPlayer;

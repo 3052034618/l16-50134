@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -25,42 +25,80 @@ const HomeworkDetailPage = () => {
   const { id, homeworkId } = useParams<{ id: string; homeworkId: string }>();
   const navigate = useNavigate();
   const { user } = useAuthStore();
-  const { addSubmission, getSubmissions, gradeSubmission } = useProgressStore();
+  const { submissions, addSubmission, updateSubmission, getSubmissions, gradeSubmission } = useProgressStore();
 
   const [submissionContent, setSubmissionContent] = useState('');
   const [isEditing, setIsEditing] = useState(false);
-  const [submission, setSubmission] = useState<HomeworkSubmission | null>(null);
   const [allSubmissions, setAllSubmissions] = useState<HomeworkSubmission[]>([]);
   const [gradingStates, setGradingStates] = useState<Record<string, { score: string; comment: string }>>({});
+  const [gradingErrors, setGradingErrors] = useState<Record<string, string>>({});
+  const [submissionRefreshKey, setSubmissionRefreshKey] = useState(0);
 
   const isTeacher = user?.role === 'teacher' || user?.id.startsWith('teacher-');
 
   const course = id ? getCourseById(id) : undefined;
   const homework = homeworkId ? getHomeworkById(homeworkId) : undefined;
 
+  const submission = useMemo(() => {
+    if (!user || !homeworkId || isTeacher) return null;
+    const subs = submissions.filter(s => s.homeworkId === homeworkId && s.userId === user.id);
+    return subs.length > 0 ? subs[0] : null;
+  }, [user, homeworkId, isTeacher, submissions, submissionRefreshKey]);
+
   useEffect(() => {
-    if (user && homeworkId) {
-      if (isTeacher) {
-        const subs = getSubmissions(homeworkId);
-        setAllSubmissions(subs);
-      } else {
-        const subs = getSubmissions(homeworkId, user.id);
-        if (subs.length > 0) {
-          setSubmission(subs[0]);
-          setSubmissionContent(subs[0].content);
-        }
-      }
+    if (submission && !isEditing) {
+      setSubmissionContent(submission.content);
     }
-  }, [homeworkId, user, getSubmissions, isTeacher]);
+  }, [submission, isEditing]);
+
+  useEffect(() => {
+    if (user && homeworkId && isTeacher) {
+      const subs = getSubmissions(homeworkId);
+      setAllSubmissions(subs);
+    }
+  }, [homeworkId, user, getSubmissions, isTeacher, submissions]);
 
   const handleGradeSubmit = (submissionId: string) => {
     if (!user || !homework) return;
     const state = gradingStates[submissionId];
-    if (!state) return;
+    
+    setGradingErrors(prev => {
+      const next = { ...prev };
+      delete next[submissionId];
+      return next;
+    });
+
+    if (!state) {
+      setGradingErrors(prev => ({ ...prev, [submissionId]: '请输入分数和评语' }));
+      return;
+    }
 
     const score = parseFloat(state.score);
-    if (isNaN(score) || score < 0 || score > homework.totalScore) return;
-    if (!state.comment.trim()) return;
+    
+    if (!state.score.trim()) {
+      setGradingErrors(prev => ({ ...prev, [submissionId]: '请输入分数' }));
+      return;
+    }
+    
+    if (isNaN(score)) {
+      setGradingErrors(prev => ({ ...prev, [submissionId]: '分数必须是有效数字' }));
+      return;
+    }
+    
+    if (score < 0) {
+      setGradingErrors(prev => ({ ...prev, [submissionId]: '分数不能小于0' }));
+      return;
+    }
+    
+    if (score > homework.totalScore) {
+      setGradingErrors(prev => ({ ...prev, [submissionId]: `分数不能大于满分 ${homework.totalScore} 分` }));
+      return;
+    }
+    
+    if (!state.comment.trim()) {
+      setGradingErrors(prev => ({ ...prev, [submissionId]: '请输入批改评语' }));
+      return;
+    }
 
     const updated = gradeSubmission(submissionId, score, state.comment, user.id);
     setAllSubmissions(prev => prev.map(s => s.id === submissionId ? updated : s));
@@ -99,13 +137,11 @@ const HomeworkDetailPage = () => {
     if (!user || !submissionContent.trim()) return;
 
     if (submission) {
-      const updated = {
-        ...submission,
+      updateSubmission(submission.id, {
         content: submissionContent,
         submittedAt: new Date().toISOString(),
-        status: 'submitted' as const,
-      };
-      setSubmission(updated);
+        status: 'submitted',
+      });
     } else {
       const newSubmission: HomeworkSubmission = {
         id: `submission-${Date.now()}`,
@@ -118,10 +154,10 @@ const HomeworkDetailPage = () => {
         submittedAt: new Date().toISOString(),
       };
       addSubmission(newSubmission);
-      setSubmission(newSubmission);
     }
 
     setIsEditing(false);
+    setSubmissionRefreshKey(prev => prev + 1);
   };
 
   const isSubmitted = submission?.status === 'submitted' || submission?.status === 'graded';
@@ -272,7 +308,7 @@ const HomeworkDetailPage = () => {
                                     type="number"
                                     min={0}
                                     max={homework.totalScore}
-                                    value={scoreVal}
+                                    value={gradingStates[sub.id]?.score ?? ''}
                                     onChange={(e) => updateGradingState(sub.id, 'score', e.target.value)}
                                     placeholder={`请输入分数，满分 ${homework.totalScore} 分`}
                                     className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
@@ -283,13 +319,18 @@ const HomeworkDetailPage = () => {
                                     评语
                                   </label>
                                   <textarea
-                                    value={commentVal}
+                                    value={gradingStates[sub.id]?.comment ?? ''}
                                     onChange={(e) => updateGradingState(sub.id, 'comment', e.target.value)}
                                     placeholder="请输入批改评语..."
                                     className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none text-sm"
                                     rows={4}
                                   />
                                 </div>
+                                {gradingErrors[sub.id] && (
+                                  <div className="text-red-500 text-sm bg-red-50 px-3 py-2 rounded-lg">
+                                    {gradingErrors[sub.id]}
+                                  </div>
+                                )}
                                 <div className="flex justify-end">
                                   <button
                                     onClick={() => handleGradeSubmit(sub.id)}
